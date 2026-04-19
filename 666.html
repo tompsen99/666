@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>小六壬计算器 · 完整/简化双模式</title>
+  <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.6.12/lunar.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap');
+    
+    :root {
+      --primary-gold: #d4af37;
+      --bg-dark: #1a0a2e;
+      --card-bg: rgba(255, 255, 255, 0.05);
+      --text-main: #f0e6d3;
+      --text-sub: #c9b896;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    body {
+      font-family: 'Noto Serif SC', serif;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      min-height: 100vh;
+      color: var(--text-main);
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: ''; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background-image: radial-gradient(2px 2px at 20px 30px, rgba(255,215,0,0.3), transparent),
+                        radial-gradient(2px 2px at 40px 70px, rgba(255,215,0,0.2), transparent),
+                        radial-gradient(1px 1px at 90px 40px, rgba(255,215,0,0.3), transparent);
+      background-size: 200px 100px; animation: twinkle 10s infinite; pointer-events: none; z-index: 0;
+    }
+    @keyframes twinkle { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+
+    .container { max-width: 900px; margin: 0 auto; padding: 2rem 1rem; position: relative; z-index: 1; }
+    header { text-align: center; margin-bottom: 2rem; }
+    .header-subtitle { font-size: 0.9rem; letter-spacing: 3px; color: var(--primary-gold); margin-bottom: 0.5rem; }
+    h1 { font-size: 2.5rem; font-weight: 700; color: #fff; text-shadow: 0 0 20px rgba(212, 175, 55, 0.5); margin-bottom: 1rem; }
+    .datetime-info { font-size: 1rem; color: var(--text-sub); }
+    
+    .nav-tabs { display: flex; gap: 1rem; margin-bottom: 2rem; justify-content: center; }
+    .nav-tab { padding: 0.8rem 2rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 25px; color: var(--text-sub); cursor: pointer; transition: all 0.3s; font-size: 1rem; font-weight: 600; }
+    .nav-tab:hover { background: rgba(212, 175, 55, 0.1); color: var(--primary-gold); }
+    .nav-tab.active { background: linear-gradient(135deg, var(--primary-gold), #f4d03f); color: #1a0a2e; border-color: var(--primary-gold); box-shadow: 0 0 20px rgba(212, 175, 55, 0.3); }
+
+    .input-section { background: var(--card-bg); backdrop-filter: blur(10px); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 20px; padding: 2rem; margin-bottom: 2rem; }
+    .input-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin-bottom: 1.5rem; }
+    .input-item { text-align: center; }
+    .input-label { display: block; font-size: 1.1rem; color: var(--primary-gold); margin-bottom: 0.8rem; font-weight: 600; }
+    .input-box { width: 100%; padding: 1rem; background: rgba(0, 0, 0, 0.3); border: 2px solid rgba(212, 175, 55, 0.5); border-radius: 12px; color: #fff; font-size: 1.8rem; font-weight: 700; text-align: center; transition: all 0.3s; }
+    .input-box:focus { outline: none; border-color: var(--primary-gold); box-shadow: 0 0 20px rgba(212, 175, 55, 0.3); }
+
+    .mode-toggle { display: flex; justify-content: center; gap: 1rem; margin-top: 1.5rem; }
+    .toggle-btn { padding: 0.8rem 2rem; border: 2px solid rgba(212, 175, 55, 0.5); border-radius: 25px; background: transparent; color: var(--text-sub); font-size: 1rem; cursor: pointer; transition: all 0.3s; }
+    .toggle-btn.active { background: linear-gradient(135deg, var(--primary-gold), #f4d03f); color: #1a0a2e; border-color: var(--primary-gold); box-shadow: 0 0 20px rgba(212, 175, 55, 0.5); }
+    .calculate-btn { width: 100%; padding: 1.2rem; background: linear-gradient(135deg, var(--primary-gold), #f4d03f); color: #1a0a2e; border: none; border-radius: 12px; font-size: 1.3rem; font-weight: 700; cursor: pointer; margin-top: 1.5rem; transition: all 0.3s; box-shadow: 0 4px 15px rgba(212, 175, 55, 0.3); }
+    .calculate-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 25px rgba(212, 175, 55, 0.5); }
+
+    .result-section { display: none; animation: fadeInUp 0.6s ease-out; }
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+    .result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+    .result-card { border-radius: 16px; padding: 2rem 1.5rem; text-align: center; position: relative; overflow: hidden; transition: transform 0.3s; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.4); }
+    .result-card:hover { transform: translateY(-5px); border-color: var(--primary-gold); }
+    .result-card.good { background: linear-gradient(135deg, rgba(139, 0, 0, 0.6), rgba(165, 42, 42, 0.4)); border-color: rgba(255, 215, 0, 0.4); }
+    .result-card.neutral { background: linear-gradient(135deg, rgba(101, 67, 33, 0.6), rgba(139, 69, 19, 0.4)); border-color: rgba(218, 165, 32, 0.4); }
+    .result-card.bad { background: linear-gradient(135deg, rgba(47, 79, 79, 0.6), rgba(70, 130, 180, 0.4)); border-color: rgba(176, 196, 222, 0.4); }
+    .pillar-label { font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 1rem; }
+    .icon-circle { width: 60px; height: 60px; margin: 0 auto 1rem; background: rgba(0, 0, 0, 0.3); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; border: 2px solid var(--primary-gold); }
+    .result-name { font-size: 1.8rem; font-weight: 700; color: #ffd700; margin-bottom: 0.5rem; text-shadow: 0 0 10px rgba(255, 215, 0, 0.5); }
+    .result-tag { font-size: 0.9rem; color: #fff; background: rgba(0,0,0,0.5); padding: 2px 8px; border-radius: 4px; display: inline-block; margin-bottom: 1rem; }
+    .result-details { font-size: 0.9rem; color: rgba(255, 255, 255, 0.9); line-height: 1.8; margin-bottom: 1rem; }
+    .detail-btn, .ai-analyze-btn { display: inline-block; margin-top: 0.5rem; padding: 0.5rem 1rem; background: rgba(212, 175, 55, 0.2); border: 1px solid var(--primary-gold); color: var(--primary-gold); text-decoration: none; border-radius: 20px; cursor: pointer; transition: all 0.3s; font-size: 0.85rem; margin-right: 0.5rem; }
+    .detail-btn:hover, .ai-analyze-btn:hover { background: var(--primary-gold); color: #000; }
+    .ai-analyze-btn { background: rgba(138, 43, 226, 0.2); border-color: #8a2be2; color: #da70d6; }
+    .ai-analyze-btn:hover { background: #8a2be2; color: #fff; }
+
+    .simple-result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .simple-card { background: rgba(255,255,255,0.1); border: 1px solid var(--primary-gold); border-radius: 10px; padding: 1.5rem; text-align: center; }
+    .simple-name { font-size: 1.5rem; font-weight: bold; color: #fff; margin-bottom: 0.5rem; }
+    .simple-desc { font-size: 0.9rem; color: var(--text-sub); }
+
+    .calendar-converter { display: none; animation: fadeInUp 0.6s ease-out; }
+    .calendar-converter.active { display: block; }
+    .converter-card { background: var(--card-bg); backdrop-filter: blur(10px); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 16px; padding: 2rem; max-width: 600px; margin: 0 auto; }
+    .converter-title { font-size: 1.3rem; color: var(--primary-gold); margin-bottom: 1.5rem; text-align: center; font-weight: 600; }
+    .date-input-group { margin-bottom: 1.5rem; }
+    .date-input-group label { display: block; margin-bottom: 0.5rem; color: var(--text-sub); font-size: 0.95rem; }
+    .date-input-group input[type="date"], .date-input-group input[type="time"] { width: 100%; padding: 0.8rem; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(212, 175, 55, 0.4); border-radius: 8px; color: #fff; font-size: 1rem; }
+    .date-input-group input:focus { outline: none; border-color: var(--primary-gold); }
+    .convert-btn { width: 100%; padding: 1rem; background: linear-gradient(135deg, var(--primary-gold), #f4d03f); color: #1a0a2e; border: none; border-radius: 10px; font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: all 0.3s; }
+    .convert-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(212, 175, 55, 0.4); }
+    .lunar-result { background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 12px; padding: 1.5rem; margin-top: 1.5rem; }
+    .lunar-result-title { font-size: 1.1rem; color: var(--primary-gold); margin-bottom: 1rem; text-align: center; }
+    .lunar-info-item { display: flex; justify-content: space-between; padding: 0.6rem 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+    .lunar-info-item:last-child { border-bottom: none; }
+    .lunar-label { color: var(--text-sub); }
+    .lunar-value { color: #fff; font-weight: 600; }
+    .ganzhi-badge { display: inline-block; padding: 0.3rem 0.8rem; background: rgba(212, 175, 55, 0.2); border: 1px solid var(--primary-gold); border-radius: 15px; font-size: 0.9rem; margin: 0.2rem; }
+
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(5px); z-index: 1000; display: none; justify-content: center; align-items: center; padding: 1rem; }
+    .modal-content { background: linear-gradient(135deg, #1a1a2e, #16213e); border: 2px solid var(--primary-gold); border-radius: 20px; width: 100%; max-width: 700px; max-height: 90vh; overflow-y: auto; padding: 2rem; position: relative; box-shadow: 0 0 50px rgba(212, 175, 55, 0.2); }
+    .modal-close { position: absolute; top: 1rem; right: 1rem; background: none; border: none; color: var(--text-sub); font-size: 2rem; cursor: pointer; line-height: 1; }
+    .modal-close:hover { color: #fff; }
+    .modal-title { font-size: 1.5rem; color: var(--primary-gold); text-align: center; margin-bottom: 0.5rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 1rem; }
+    .scenario-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-bottom: 1.5rem; }
+    .scenario-tab { padding: 0.8rem 0.5rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 10px; color: var(--text-sub); cursor: pointer; transition: all 0.3s; font-size: 0.9rem; text-align: center; }
+    .scenario-tab:hover { background: rgba(212, 175, 55, 0.1); }
+    .scenario-tab.active { background: linear-gradient(135deg, var(--primary-gold), #f4d03f); color: #1a0a2e; border-color: var(--primary-gold); font-weight: 600; }
+    .scenario-tab .icon { font-size: 1.2rem; display: block; margin-bottom: 0.3rem; }
+    .instruction-box { background: rgba(0,0,0,0.3); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 12px; padding: 1.5rem; margin-bottom: 1rem; }
+    .instruction-textarea { width: 100%; min-height: 150px; background: rgba(0,0,0,0.2); border: 1px solid rgba(212, 175, 55, 0.2); border-radius: 8px; padding: 1rem; color: var(--text-main); font-family: 'Noto Serif SC', serif; font-size: 0.95rem; line-height: 1.6; resize: vertical; margin-bottom: 0.5rem; }
+    .instruction-textarea:focus { outline: none; border-color: var(--primary-gold); }
+    .char-count { text-align: right; font-size: 0.85rem; color: var(--text-sub); }
+    .action-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.5rem; }
+    .btn { padding: 1rem; border: none; border-radius: 10px; font-size: 1rem; cursor: pointer; transition: all 0.3s; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+    .btn-secondary { background: rgba(255,255,255,0.1); color: var(--text-sub); border: 1px solid rgba(255,255,255,0.2); }
+    .btn-secondary:hover { background: rgba(255,255,255,0.2); color: #fff; }
+    .btn-primary { background: linear-gradient(135deg, var(--primary-gold), #f4d03f); color: #1a0a2e; }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(212, 175, 55, 0.4); }
+    .tip-box { background: rgba(212, 175, 55, 0.1); border-left: 3px solid var(--primary-gold); padding: 1rem; border-radius: 8px; margin-top: 1rem; font-size: 0.9rem; color: var(--text-sub); }
+    .modal-section { margin-bottom: 1.5rem; }
+    .modal-section h3 { color: #fff; font-size: 1.2rem; margin-bottom: 0.8rem; border-left: 3px solid var(--primary-gold); padding-left: 0.8rem; }
+    .modal-list { list-style: none; padding-left: 0; }
+    .modal-list li { margin-bottom: 0.5rem; padding-left: 1.5rem; position: relative; color: var(--text-sub); line-height: 1.6; }
+    .modal-list li::before { content: '✦'; position: absolute; left: 0; color: var(--primary-gold); }
+    .modal-verse { font-style: italic; color: #d4af37; background: rgba(0,0,0,0.3); padding: 1rem; border-radius: 8px; text-align: center; line-height: 2; white-space: pre-line; }
+    .summary-box { background: rgba(255, 215, 0, 0.05); border-left: 3px solid #ffd700; padding: 1rem; border-radius: 8px; color: var(--text-sub); line-height: 1.8; }
+
+    .footer { text-align: center; margin-top: 3rem; padding: 2rem; color: rgba(201, 184, 150, 0.6); font-size: 0.9rem; }
+    .toast { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(100px); background: rgba(212, 175, 55, 0.95); color: #1a0a2e; padding: 1rem 2rem; border-radius: 30px; font-weight: 600; z-index: 2000; opacity: 0; transition: all 0.3s; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    @media (max-width: 768px) {
+      h1 { font-size: 1.8rem; }
+      .input-grid, .result-grid, .simple-result-grid { grid-template-columns: 1fr; }
+      .scenario-tabs { grid-template-columns: repeat(2, 1fr); }
+      .action-buttons { grid-template-columns: 1fr; }
+      .modal-content { padding: 1.5rem; }
+      .nav-tabs { flex-direction: column; gap: 0.5rem; }
+      .nav-tab { width: 100%; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="header-subtitle">✦ DIVINATION CALCULATOR ✦</div>
+      <h1>小六壬計算器</h1>
+      <div class="datetime-info" id="currentDateTime">正在加载...</div>
+    </header>
+
+    <div class="nav-tabs">
+      <div class="nav-tab active" onclick="switchTab('divination')">🔮 占卜起卦</div>
+      <div class="nav-tab" onclick="switchTab('calendar')">📅 阳历转阴历</div>
+    </div>
+
+    <div id="divinationSection">
+      <div class="input-section">
+        <form id="divinationForm">
+          <div class="input-grid">
+            <div class="input-item">
+              <label class="input-label">— 月 —</label>
+              <input type="number" class="input-box" id="monthInput" min="1" max="12" required />
+            </div>
+            <div class="input-item">
+              <label class="input-label">— 日 —</label>
+              <input type="number" class="input-box" id="dayInput" min="1" max="31" required />
+            </div>
+            <div class="input-item">
+              <label class="input-label">— 時 —</label>
+              <input type="number" class="input-box" id="hourInput" min="1" max="12" required />
+            </div>
+          </div>
+          <div class="mode-toggle">
+            <button type="button" class="toggle-btn active" id="fullModeBtn">完整版</button>
+            <button type="button" class="toggle-btn" id="simpleModeBtn">簡版</button>
+          </div>
+          <button type="submit" class="calculate-btn">✨ 起卦占卜</button>
+        </form>
+      </div>
+      <div class="result-section" id="fullResultSection"><div class="result-grid" id="fullResultGrid"></div></div>
+      <div class="result-section" id="simpleResultSection"><div class="simple-result-grid" id="simpleResultGrid"></div></div>
+    </div>
+
+    <div id="calendarSection" class="calendar-converter">
+      <div class="converter-card">
+        <div class="converter-title">☀️ 阳历转阴历</div>
+        <div class="date-input-group">
+          <label>选择阳历日期</label>
+          <input type="date" id="solarDateInput" />
+        </div>
+        <div class="date-input-group">
+          <label>选择时间（可选）</label>
+          <input type="time" id="solarTimeInput" value="12:00" />
+        </div>
+        <button class="convert-btn" onclick="convertSolarToLunar()">转换为阴历</button>
+        <div class="lunar-result" id="lunarResult" style="display: none;">
+          <div class="lunar-result-title">🌙 阴历信息</div>
+          <div id="lunarResultContent"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <p>© 2026 小六壬計算器 | 傳統文化學習工具</p>
+      <p style="margin-top: 0.5rem; font-size: 0.85rem;">⚠️ 結果僅供娛樂與文化研究，人生決策請理性思考 🙏</p>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="detailModal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+      <h2 class="modal-title" id="modalTitle">卦名</h2>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="instructionModal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeInstructionModal()">&times;</button>
+      <h2 class="modal-title">✦ 自訂分析指令 ✦</h2>
+      <div class="scenario-tabs">
+        <div class="scenario-tab active" data-scenario="general" onclick="switchScenario('general')"><span class="icon">📊</span>綜合運勢</div>
+        <div class="scenario-tab" data-scenario="search" onclick="switchScenario('search')"><span class="icon">🔍</span>尋人尋物</div>
+        <div class="scenario-tab" data-scenario="travel" onclick="switchScenario('travel')"><span class="icon">🚗</span>出行運勢</div>
+        <div class="scenario-tab" data-scenario="decision" onclick="switchScenario('decision')"><span class="icon">🤔</span>猶豫決策</div>
+      </div>
+      <div style="text-align: center; margin-bottom: 1rem;">
+        <button class="btn btn-secondary" onclick="usePresetInstruction()" style="padding: 0.5rem 1.5rem; font-size: 0.9rem;">使用預設指令</button>
+      </div>
+      <div class="instruction-box">
+        <textarea class="instruction-textarea" id="customInstruction" placeholder="請輸入您的自訂分析指令..."></textarea>
+        <div class="char-count"><span id="charCount">0</span> 字</div>
+      </div>
+      <div class="tip-box"><span class="icon">💡</span><strong>提示：</strong>系統會自動將占卜結果附加在指令後。</div>
+      <div class="action-buttons">
+        <button class="btn btn-secondary" onclick="resetToPreset()">↺ 還原預設</button>
+        <button class="btn btn-primary" onclick="copyInstruction()">📋 儲存指令</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // 🌟 完整丰富版数据库
+    const DIVINATION_DATA = {
+      '大安': {
+        type: 'good', icon: '🏠', element: '木', palace: '震宮', num: 1,
+        core: '「大安」代表一切安穩順利，事情進展順暢。它屬於震卦，象徵東方青龍，寓意吉祥和力量。在大安的影響下，事物會按照預期的方向發展，沒有太多阻礙。',
+        pros: ['事事昌盛：無論做什麼事情，都會順利成功。', '求財順利：財運亨通，特別適合從西南方求財。', '家宅平安：家庭和睦，沒有大的風波。', '病人無礙：病情穩定，有望康復。'],
+        cons: ['過於安逸：可能因為一切順利而放鬆警惕，缺乏進取心。'],
+        notes: ['即使順利，也要保持積極進取，不可懈怠。', '參考前兩個用神，深入理解當前形勢，防止潛在問題。'],
+        verse: '「大安事事昌，求財在坤方。」\n「失物去不遠，宅舍保平安。」\n「行人身未動，病者身無妨。」\n「將軍回田野，仔細更推祥。」',
+        summary: ''
+      },
+      '留連': {
+        type: 'neutral', icon: '⏳', element: '土', palace: '坤宮', num: 2,
+        core: '「留連」表示事情進展不順，過程中會有拖延和反覆。可能會遇到猶豫不決的情況，或者需要多次嘗試才能成功。這種情況下，需要有耐心和毅力。',
+        pros: ['提醒謹慎：促使我們慎重考慮，避免草率行事。'],
+        cons: ['事情難成：計劃可能無法順利推進。', '口舌是非：容易捲入紛爭，需要注意言行。', '進展緩慢：需要付出更多時間和精力。'],
+        notes: ['保持耐心，不要急躁，做好長期準備。', '避免口舌之爭，與他人保持良好關係。'],
+        verse: '「留連事難成，求謀日未明。」\n「官事只宜緩，去者未回程。」\n「失物南方見，急討方稱心。」\n「更須防口舌，人口且平平。」',
+        summary: ''
+      },
+      '速喜': {
+        type: 'good', icon: '🐦', element: '火', palace: '離宮', num: 3,
+        core: '「速喜」預示著好事即將到來，而且來得很快。它屬於離卦，代表南方，象徵熱情和光明。在速喜的影響下，應該積極行動，抓住機會。',
+        pros: ['喜事臨門：有好消息或好機會出現。', '求財順利：適合向南方求財，可能有意外之財。', '病情好轉：病人有望迅速康復。'],
+        cons: ['過於衝動：可能因為興奮而忽略風險。', '短暫性：好運可能來得快去得也快，需要把握時機。'],
+        notes: ['雖然有好事發生，也要保持冷靜，謹慎行事。', '參考前兩個用神，全面評估情況。'],
+        verse: '「速喜喜來臨，求財向南行。」\n「失物申未午，逢人路上尋。」\n「官事有福德，病者無禍侵。」\n「田宅六畜吉，行人有音信。」',
+        summary: ''
+      },
+      '赤口': {
+        type: 'bad', icon: '🔥', element: '金', palace: '兌宮', num: 4,
+        core: '「赤口」預示可能出現口舌是非、爭執甚至災禍。它代表西方白虎，象徵需要警惕的負面力量。「赤」是紅色，代表血液和熱情；「口」代表言語和爭吵。在這種情況下，應該特別注意言行和安全。',
+        pros: ['提前預警：提醒我們避開紛爭，防患於未然。'],
+        cons: ['口舌之爭：容易捲入爭吵或官司。', '意外災禍：可能有意外傷害或疾病，需要小心。'],
+        notes: ['謹言慎行，避免衝突。', '注意安全，特別是健康和出行方面。', '避免與屬雞、屬猴的人發生爭執。'],
+        verse: '「赤口主口舌，官非切要防。」\n「失物速速討，行人有驚慌。」\n「雞猴多作怪，病者出西方。」\n「更需防咀咒，誠恐染瘟殃。」',
+        summary: ''
+      },
+      '小吉': {
+        type: 'good', icon: '💧', element: '水', palace: '坎宮', num: 5,
+        core: '「小吉」表示有一些好的跡象，但並不十分明顯。它屬於坎卦，代表北方，象徵潛在的機會和隱藏的挑戰。在小吉的影響下，事情可能有進展，但達不到預期的目標。',
+        pros: ['事情有轉機：雖然不是大吉，但仍有好的發展。', '貴人相助：可能有女性或暗中幫助你的人出現。', '交易順利：適合進行商業活動，有利可圖。'],
+        cons: ['成果有限：可能達不到預期的高標準。', '隱藏風險：需要注意潛在的問題。'],
+        notes: ['謹慎行事，不可過於樂觀。', '參考前兩個用神，全面了解情況。'],
+        verse: '「小吉最吉昌，路上好商量。」\n「陰人來報喜，失物在坤方。」\n「行人即便至，交易甚是強。」\n「凡事皆和諧，病者祈上蒼。」',
+        summary: ''
+      },
+      '空亡': {
+        type: 'bad', icon: '🌑', element: '土', palace: '艮宮', num: 6,
+        core: '「空亡」預示事情可能不順，會有損失或失敗的風險。它屬於土，象徵消耗和失去。「空」代表沒有，「亡」代表徹底失去。在這種情況下，應該謹慎行事，避免重大決策。',
+        pros: ['及時止損：提醒我們收手，避免更大的損失。'],
+        cons: ['事情不祥：計劃可能失敗，難以取得進展。', '財運不佳：不適合求財，可能有經濟損失。', '健康隱患：病情可能惡化，需要注意。'],
+        notes: ['避免冒險，特別是在投資和重要決策上。', '可以考慮轉換方向，保護現有資產。', '參考前兩個用神，尋找解決方案。'],
+        verse: '「空亡事不祥，陰人少乖張。」\n「求財無利益，行人有災殃。」\n「失物尋不見，官事有刑傷。」\n「病人逢暗鬼，祈解保安康。」',
+        summary: ''
+      },
+      '病符': {
+        type: 'neutral', icon: '💊', element: '土', palace: '中宮', num: 7,
+        core: '「病符」出現時，提醒你某件事出了問題，但同時也暗示著有方法可以解決。「病」代表問題，「符」則表示解決問題的方法。病符不僅指身體疾病，任何事情出現問題都屬於「病」。',
+        pros: ['提供解決方案：病符告訴我們問題所在，並指引我們如何預防和解決。'],
+        cons: ['問題顯現：無論是婚姻、投資還是健康，都可能出現問題，需要引起重視。'],
+        notes: ['不要只關注問題本身，而要積極尋找解決辦法。', '反思自身，找出問題的根源，並積極採取措施加以改進。', '參考前兩個用神，深入了解問題的性質和解決途徑。'],
+        verse: '病符主病痛，凡事需小心。\n若問前程事，先解後方寧。',
+        summary: '遇到病符時，應該積極面對問題，尋找解決方案，而不是過於擔憂。'
+      },
+      '桃花': {
+        type: 'neutral', icon: '🌸', element: '水', palace: '兌宮', num: 8,
+        core: '「桃花」代表消耗和纏繞，可能使你停滯不前，消耗你的錢財、時間和精力。桃花不僅指異性關係，還可能代表困難、新的想法或計劃，這些都可能影響你的進步。',
+        pros: ['新機會出現：可能遇到新的想法、事業或計劃。'],
+        cons: ['消耗資源：可能耗費大量資源，影響原有計劃。', '脆弱短暫：桃花象徵脆弱的事物，容易被排擠或破碎。'],
+        notes: ['警惕消耗性的事物，不要被短暫的誘惑所困。', '對新出現的機會或想法要慎重考慮，評估其穩定性和長期價值。', '當病符與桃花同時出現時，往往代表感情出現問題，需要特別關注。'],
+        verse: '桃花主纏繞，凡事多虛花。\n若問感情事，需谨慎防詐。',
+        summary: '在桃花的影響下，要保持清醒，專注於長遠目標，避免資源被不必要的事物消耗。'
+      },
+      '天德': {
+        type: 'good', icon: '☀️', element: '金', palace: '乾宮', num: 9,
+        core: '「天德」代表福德，屬於西北的乾卦。它主要用於預測自身的福德是否受到損害。天德的人往往思想天馬行空，想法大而虛無，但他們不在乎物質，注重名聲和享樂。',
+        pros: ['福德深厚：有良好的福報，事情可能順利進展。', '名氣提升：可能獲得聲望和名聲。'],
+        cons: ['不切實際：可能過於理想化，缺乏實際行動。', '疏於細節：因為過分隨性，可能忽略重要的細節。'],
+        notes: ['把握理想與現實的平衡，不要好高騖遠。', '注重計劃的落實，避免只停留在想法階段。', '參考前兩個用神，了解自身福德的情況，避免損害。'],
+        verse: '天德主福德，凡事有貴人。\n若問前程事，名利雙收成。',
+        summary: '在天德的影響下，要腳踏實地，將宏大的想法轉化為具體行動，同時珍惜自己的福德。'
+      }
+    };
+
+    const PRESET_INSTRUCTIONS = {
+      general: '請簡要解讀小六壬三個卦象的階段性關聯，用「前阻-中緣-後定」的邏輯框架，結合五行生剋與宮位特性，說明事件發展的關鍵節點與應注意事項，白話文(100字內）',
+      search: '請根據小六壬卦象的「五行屬性」與「宮位方位」，推斷遺失物品或尋人可能所在的「方位」或「環境特徵」。請直接給出具體尋找線索，不要講大道理。100字內白話文。',
+      travel: '針對今日出行或特定行程，根據小六壬卦象判斷是否順利。請直接給出「出發建議」與「注意事項」。100字內白話文。',
+      decision: '針對使用者猶豫不決的小事。請根據卦象吉凶直接給出「行動建議」（果斷執行/暫緩/放棄）。'
+    };
+
+    const NINE_GODS = ['大安', '留連', '速喜', '赤口', '小吉', '空亡', '病符', '桃花', '天德'];
+    const SIX_GODS = ['大安', '留連', '速喜', '赤口', '小吉', '空亡'];
+
+    let currentMode = 'full';
+    let lastCalculation = null;
+    let currentScenario = 'general';
+
+    function calculateNineGods(month, day, hour) {
+      return { month: NINE_GODS[(month - 1) % 9], day: NINE_GODS[((month - 1) + day - 1) % 9], hour: NINE_GODS[(((month - 1) + day - 1) + hour - 1) % 9] };
+    }
+    function calculateSixGods(month, day, hour) {
+      return { month: SIX_GODS[(month - 1) % 6], day: SIX_GODS[((month - 1) + day - 1) % 6], hour: SIX_GODS[(((month - 1) + day - 1) + hour - 1) % 6] };
+    }
+
+    function updateDefaultInputs() {
+      const now = new Date();
+      try {
+        const solar = Solar.fromYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
+        const lunar = solar.getLunar();
+        document.getElementById('monthInput').value = lunar.getMonth();
+        document.getElementById('dayInput').value = lunar.getDay();
+        document.getElementById('hourInput').value = (Math.floor((now.getHours() + 1) / 2) % 12) + 1;
+      } catch (e) { console.warn("时间同步失败:", e); }
+    }
+
+    function updateDateTime() {
+      const now = new Date();
+      const solarStr = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+      try {
+        const solar = Solar.fromYmd(now.getFullYear(), now.getMonth()+1, now.getDate());
+        const lunar = solar.getLunar();
+        const hourNames = ['子時', '丑時', '寅時', '卯時', '辰時', '巳時', '午時', '未時', '申時', '酉時', '戌時', '亥時'];
+        document.getElementById('currentDateTime').innerHTML = `☽ 陽曆：${solarStr} | 農曆：${lunar.getYearInChinese()}年${lunar.getMonthInChinese()}${lunar.getDayInChinese()} ${hourNames[Math.floor((now.getHours() + 1) / 2) % 12]}`;
+      } catch (e) { document.getElementById('currentDateTime').innerHTML = `☽ ${solarStr}`; }
+    }
+
+    function renderResults(result, mode) {
+      const pillars = [{ key: 'month', label: '月柱', val: result.month }, { key: 'day', label: '日柱', val: result.day }, { key: 'hour', label: '時柱', val: result.hour }];
+      if (mode === 'full') {
+        document.getElementById('fullResultGrid').innerHTML = pillars.map(p => {
+          const d = DIVINATION_DATA[p.val];
+          const tag = d.type === 'good' ? '吉' : (d.type === 'bad' ? '凶' : '平');
+          return `<div class="result-card ${d.type}"><div class="pillar-label">${p.label}</div><div class="icon-circle">${d.icon}</div><div class="result-name">${p.val}</div><div class="result-tag">${tag}</div><div class="result-details"><div>數 ${d.num}</div><div>行${d.element}</div><div>宮 ${d.palace}</div></div><div><div class="detail-btn" onclick="showDetail('${p.val}')">📖 詳解</div><div class="ai-analyze-btn" onclick="openInstructionModal()">✦ AI分析</div></div></div>`;
+        }).join('');
+      } else {
+        document.getElementById('simpleResultGrid').innerHTML = pillars.map(p => {
+          const d = DIVINATION_DATA[p.val];
+          const bc = d.type === 'good' ? '#228B22' : (d.type === 'bad' ? '#DC143C' : '#DAA520');
+          const nc = d.type === 'good' ? '#90EE90' : (d.type === 'bad' ? '#FFB6C1' : '#FFD700');
+          return `<div class="simple-card" style="border-color: ${bc}"><div class="simple-name" style="color: ${nc}">${p.val}</div><div class="simple-desc">${d.core.substring(0, 15)}...</div><div style="margin-top:1rem;"><div class="detail-btn" style="font-size:0.8rem; padding:0.3rem 1rem;" onclick="showDetail('${p.val}')">📖 詳解</div><div class="ai-analyze-btn" style="font-size:0.8rem; padding:0.3rem 1rem;" onclick="openInstructionModal()">✦ AI分析</div></div></div>`;
+        }).join('');
+      }
+    }
+
+    // 🌟 更新详情渲染逻辑，适配丰富版数据
+    window.showDetail = function(godName) {
+      const d = DIVINATION_DATA[godName];
+      document.getElementById('modalTitle').textContent = `${d.icon} ${godName}`;
+      let html = `
+        <div class="modal-section"><h3>核心含義</h3><p style="color:var(--text-sub); line-height:1.8;">${d.core}</p></div>
+        <div class="modal-section"><h3>吉凶分析</h3>
+          <div style="margin-bottom:1rem;"><strong style="color:#90EE90">✦ 好處</strong></div>
+          <ul class="modal-list">${d.pros.map(p => `<li>${p}</li>`).join('')}</ul>
+          <div style="margin:1rem 0;"><strong style="color:#FFB6C1">✦ 壞處</strong></div>
+          <ul class="modal-list">${d.cons.map(c => `<li>${c}</li>`).join('')}</ul>
+        </div>
+        <div class="modal-section"><h3>注意事項</h3><ul class="modal-list">${d.notes.map(n => `<li>${n}</li>`).join('')}</ul></div>`;
+      
+      if (d.summary) {
+        html += `<div class="modal-section"><h3>✧ 總結</h3><div class="summary-box">${d.summary}</div></div>`;
+      }
+      
+      html += `<div class="modal-section"><h3>相關詞句</h3><div class="modal-verse">${d.verse}</div></div>`;
+      document.getElementById('modalBody').innerHTML = html;
+      document.getElementById('detailModal').style.display = 'flex';
+    };
+    window.closeModal = () => document.getElementById('detailModal').style.display = 'none';
+
+    window.switchTab = function(tab) {
+      document.getElementById('divinationSection').style.display = tab === 'divination' ? 'block' : 'none';
+      document.getElementById('calendarSection').classList.toggle('active', tab === 'calendar');
+      document.querySelectorAll('.nav-tab').forEach((t, i) => t.classList.toggle('active', (tab === 'divination' && i === 0) || (tab === 'calendar' && i === 1)));
+      if (tab === 'calendar') document.getElementById('solarDateInput').value = new Date().toISOString().split('T')[0];
+    };
+
+    window.convertSolarToLunar = function() {
+      const val = document.getElementById('solarDateInput').value;
+      if (!val) return showToast('请选择阳历日期');
+      try {
+        const [y, m, d] = val.split('-').map(Number);
+        const solar = Solar.fromYmd(y, m, d);
+        const lunar = solar.getLunar();
+        let hourName = '子時';
+        const tVal = document.getElementById('solarTimeInput').value;
+        if (tVal) {
+          const h = parseInt(tVal.split(':')[0]);
+          hourName = ['子時', '丑時', '寅時', '卯時', '辰時', '巳時', '午時', '未時', '申時', '酉時', '戌時', '亥時'][Math.floor((h + 1) / 2) % 12];
+        }
+        document.getElementById('lunarResultContent').innerHTML = `
+          <div class="lunar-info-item"><span class="lunar-label">阴历日期</span><span class="lunar-value">${lunar.getYearInChinese()}年 ${lunar.getMonthInChinese()}${lunar.getDayInChinese()}</span></div>
+          <div class="lunar-info-item"><span class="lunar-label">星期</span><span class="lunar-value">${solar.getWeekInChinese()}</span></div>
+          <div class="lunar-info-item"><span class="lunar-label">时辰</span><span class="lunar-value">${hourName}</span></div>
+          <div class="lunar-info-item"><span class="lunar-label">年柱</span><span class="lunar-value"><span class="ganzhi-badge">${lunar.getYearInGanZhi()}</span></span></div>
+          <div class="lunar-info-item"><span class="lunar-label">月柱</span><span class="lunar-value"><span class="ganzhi-badge">${lunar.getMonthInGanZhi()}</span></span></div>
+          <div class="lunar-info-item"><span class="lunar-label">日柱</span><span class="lunar-value"><span class="ganzhi-badge">${lunar.getDayInGanZhi()}</span></span></div>
+          <div class="lunar-info-item"><span class="lunar-label">生肖</span><span class="lunar-value">${lunar.getYearShengXiao()}</span></div>
+          <div class="lunar-info-item"><span class="lunar-label">星座</span><span class="lunar-value">${solar.getXingZuo()}</span></div>`;
+        document.getElementById('lunarResult').style.display = 'block';
+      } catch (e) { showToast('转换失败'); }
+    };
+
+    window.openInstructionModal = () => { if (!lastCalculation) return showToast('請先進行占卜'); document.getElementById('instructionModal').style.display = 'flex'; resetToPreset(); };
+    window.closeInstructionModal = () => document.getElementById('instructionModal').style.display = 'none';
+    window.switchScenario = (s) => { currentScenario = s; document.querySelectorAll('.scenario-tab').forEach(t => t.classList.toggle('active', t.dataset.scenario === s)); resetToPreset(); };
+    window.usePresetInstruction = () => { document.getElementById('customInstruction').value = PRESET_INSTRUCTIONS[currentScenario]; updateCharCount(); };
+    window.resetToPreset = usePresetInstruction;
+    window.copyInstruction = () => {
+      const txt = document.getElementById('customInstruction').value;
+      if (!txt.trim()) return showToast('請輸入分析指令');
+      const r = lastCalculation.result;
+      const fullTxt = txt + `\n\n結果：\n第1個數字 ${lastCalculation.month}: ${r.month}（五行: ${DIVINATION_DATA[r.month].element}, 宮位: ${DIVINATION_DATA[r.month].palace}）\n第2個數字 ${lastCalculation.day}: ${r.day}（五行: ${DIVINATION_DATA[r.day].element}, 宮位: ${DIVINATION_DATA[r.day].palace}）\n第3個數字 ${lastCalculation.hour}: ${r.hour}（五行: ${DIVINATION_DATA[r.hour].element}, 宮位: ${DIVINATION_DATA[r.hour].palace}）`;
+      navigator.clipboard.writeText(fullTxt).then(() => { showToast('指令已複製！'); closeInstructionModal(); }).catch(() => showToast('複製失敗'));
+    };
+    function updateCharCount() { document.getElementById('charCount').textContent = document.getElementById('customInstruction').value.length; }
+    window.showToast = (msg) => { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 3000); };
+    document.getElementById('customInstruction')?.addEventListener('input', updateCharCount);
+
+    function switchMode(mode) {
+      currentMode = mode;
+      document.getElementById('fullModeBtn').classList.toggle('active', mode === 'full');
+      document.getElementById('simpleModeBtn').classList.toggle('active', mode === 'simple');
+      if (lastCalculation) performCalculation();
+    }
+
+    function performCalculation() {
+      const m = parseInt(document.getElementById('monthInput').value);
+      const d = parseInt(document.getElementById('dayInput').value);
+      const h = parseInt(document.getElementById('hourInput').value);
+      if (!m || !d || !h) return showToast('请填写完整的月、日、时');
+      const res = currentMode === 'full' ? calculateNineGods(m, d, h) : calculateSixGods(m, d, h);
+      lastCalculation = { month: m, day: d, hour: h, result: res, mode: currentMode };
+      renderResults(res, currentMode);
+      document.getElementById('fullResultSection').style.display = currentMode === 'full' ? 'block' : 'none';
+      document.getElementById('simpleResultSection').style.display = currentMode === 'simple' ? 'block' : 'none';
+      setTimeout(() => (currentMode === 'full' ? document.getElementById('fullResultSection') : document.getElementById('simpleResultSection')).scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+    }
+
+    document.getElementById('fullModeBtn').addEventListener('click', () => switchMode('full'));
+    document.getElementById('simpleModeBtn').addEventListener('click', () => switchMode('simple'));
+    document.getElementById('divinationForm').addEventListener('submit', e => { e.preventDefault(); performCalculation(); });
+    document.getElementById('detailModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+    document.getElementById('instructionModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeInstructionModal(); });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      updateDateTime();
+      updateDefaultInputs();
+      setInterval(updateDateTime, 60000);
+      setInterval(updateDefaultInputs, 60000);
+    });
+  </script>
+</body>
+</html>
